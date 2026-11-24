@@ -1,0 +1,72 @@
+flowchart LR
+    subgraph Sources[Источники]
+        FU_OLTP[OLTP FU]
+        RB_OLTP[OLTP RB]
+        FU_CRM[CRM FU]
+        RB_CRM[CRM RB]
+        FU_Risk[Risk FU]
+        RB_Risk[Risk RB]
+        FU_Docs[Документы FU]
+        RB_Docs[Документы RB]
+    end
+
+    subgraph Ingestion[Интеграционный слой]
+        CDC[CDC / ETL]
+        Staging[Staging]
+    end
+
+    subgraph Core[Ядро данных]
+        MDM[MDM-хаб]
+        DWH[DWH]
+        Lakehouse[Data Lakehouse]
+    end
+
+    subgraph Consumers[Потребители]
+        BI[BI / Витрины]
+        Search[Поисковый движок]
+        GraphDB[Графовая БД]
+        Apps[Приложения]
+    end
+
+    subgraph Storage[Хранилища]
+        ObjStore[Объектное хранилище]
+    end
+
+    %% Потоки
+    FU_OLTP -->|CDC / ETL| CDC
+    RB_OLTP -->|CDC / ETL| CDC
+    FU_CRM -->|CDC / ETL| CDC
+    RB_CRM -->|CDC / ETL| CDC
+    FU_Risk -->|CDC / ETL| CDC
+    RB_Risk -->|CDC / ETL| CDC
+    FU_Docs -->|Загрузка| ObjStore
+    RB_Docs -->|Загрузка| ObjStore
+
+    CDC --> Staging
+    Staging --> MDM
+    Staging --> DWH
+    Staging --> Lakehouse
+
+    MDM --> DWH
+    MDM --> Lakehouse
+    MDM --> Apps
+
+    DWH --> BI
+    Lakehouse --> BI
+    Lakehouse --> Search
+    Lakehouse --> GraphDB
+
+    ObjStore --> Apps
+    ObjStore --> Search
+
+    classDef source fill:#e6f7ff,stroke:#1890ff,stroke-width:2px;
+    classDef ingestion fill:#fffbe6,stroke:#faad14,stroke-width:2px;
+    classDef core fill:#f6ffed,stroke:#52c41a,stroke-width:2px;
+    classDef consumers fill:#f9f0ff,stroke:#722ed1,stroke-width:2px;
+    classDef storage fill:#fff1f0,stroke:#ff4d4f,stroke-width:2px;
+
+    class FU_OLTP,RB_OLTP,FU_CRM,RB_CRM,FU_Risk,RB_Risk,FU_Docs,RB_Docs source;
+    class CDC,Staging ingestion;
+    class MDM,DWH,Lakehouse core;
+    class BI,Search,GraphDB,Apps consumers;
+    class ObjStore storage;
