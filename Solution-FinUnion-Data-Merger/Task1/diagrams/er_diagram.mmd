@@ -6,14 +6,14 @@ erDiagram
     Party ||--o{ Loan : "заёмщик"
     Party ||--o{ Interaction : "инициатор"
     Party ||--o{ Consent : "держатель"
-    Party }o--|| Document : "владелец"
+    Party ||--o{ Document : "владелец"
     Party ||--o{ RiskScoring : "имеет"
 
     Account ||--o{ Card : "выдана"
     Account ||--o{ Transaction : "проводка"
-    Account ||--o{ Payment : "расчёт"
     Account }o--|| Product : "продукт"
     Account }o--|| Agreement : "договор"
+    Account ||--o{ Payment : "расчёт"
 
     Card ||--o{ Transaction : "проводка"
     Card }o--|| Product : "продукт"
@@ -21,15 +21,14 @@ erDiagram
     Loan ||--o{ Payment : "погашение"
     Loan }o--|| Product : "продукт"
     Loan }o--|| Agreement : "договор"
-    Loan }o--|| RiskScoring : "скоринг"
+    Loan ||--o{ RiskScoring : "скоринг"
 
     Agreement }o--|| Product : "продукт"
     Agreement }o--|| Document : "документ"
 
-    Transaction }o--|| Payment : "расчёт"
     Transaction }o--|| Product : "продукт"
 
-    Payment }o--|| Product : "продукт"
+    Payment ||--|| Transaction : "расчёт по транзакции"
 
     Interaction }o--|| Product : "продукт"
     Interaction }o--|| Document : "документ"
@@ -53,7 +52,6 @@ erDiagram
     Organization }o--|| Consent : "держатель"
     Organization }o--|| Document : "владелец"
 
-    Product }o--|| RiskScoring : "продукт"
 
     Product {
         string ID PK
@@ -114,8 +112,6 @@ erDiagram
         string channel
         string accountId FK
         string cardId FK
-        string loanId FK
-        string paymentId FK
         string productId FK
     }
     Payment {
@@ -174,7 +170,6 @@ erDiagram
         string source
         string partyId FK
         string loanId FK
-        string productId FK
     }
     Party {
         string ID PK
