@@ -1,0 +1,79 @@
+flowchart LR
+
+    subgraph Sources[Источники данных]
+        CRM_FU[CRM FinUnion]
+        CRM_RB[CRM RetailBank]
+        Core_FU[Core Banking FinUnion]
+        Cards_FU[Card Processing FinUnion]
+        Loans_FU[Loan System FinUnion]
+        Core_RB[Core Banking RetailBank]
+        Cards_RB[Card Processing RetailBank]
+        Loans_RB[Loan System RetailBank]
+    end
+
+    subgraph Integration[Интеграционный слой<br>CDC/ETL + Staging]
+        IL[Integration Layer]
+    end
+
+    subgraph Master[Мастер-данные]
+        MDM[MDM Customer Hub]
+    end
+
+    subgraph Analytics[Аналитика и отчётность]
+        DWH[DWH]
+        BI[BI]
+        RegReport[Регуляторная отчётность]
+    end
+
+    subgraph Metadata[Каталог данных]
+        DataHub[DataHub / Каталог данных]
+    end
+
+
+    CRM_FU -->|Create/Read/Update/Validate/Enrich/Aggregate: клиенты| MDM
+    CRM_RB -->|Create/Read/Update/Validate/Enrich/Aggregate: клиенты| MDM
+    Core_FU -->|Enrich: доп. атрибуты клиентов| MDM
+    Core_RB -->|Enrich: доп. атрибуты клиентов| MDM
+
+    MDM -->|Push Update: GlobalPartyID, справочники| IL
+
+    IL -->|Update: единый Client ID, справочники| Core_FU
+    IL -->|Update: единый Client ID, справочники| Cards_FU
+    IL -->|Update: единый Client ID, справочники| Loans_FU
+    IL -->|Update: единый Client ID, справочники| Core_RB
+    IL -->|Update: единый Client ID, справочники| Cards_RB
+    IL -->|Update: единый Client ID, справочники| Loans_RB
+
+    Core_FU -->|Create/Read/Update/Validate/Enrich: счета, транзакции, платежи| IL
+    Cards_FU -->|Create/Read/Update/Validate/Enrich: карты, транзакции| IL
+    Loans_FU -->|Create/Read/Update/Validate/Enrich: кредиты| IL
+    Core_RB -->|Create/Read/Update/Validate/Enrich: счета, транзакции, платежи| IL
+    Cards_RB -->|Create/Read/Update/Validate/Enrich: карты, транзакции| IL
+    Loans_RB -->|Create/Read/Update/Validate/Enrich: кредиты| IL
+
+    IL -->|Extract/Transform/Load/Aggregate/Validate: финансовые факты с привязкой к клиентам| DWH
+
+    DWH -->|Read: витрины отчётности, метрики бизнеса| BI
+
+    DWH -->|Export/Aggregate: регуляторные отчёты| RegReport
+
+    Core_FU -->|Register metadata: сущности, источники| DataHub
+    Cards_FU -->|Register metadata| DataHub
+    Loans_FU -->|Register metadata| DataHub
+    Core_RB -->|Register metadata| DataHub
+    Cards_RB -->|Register metadata| DataHub
+    Loans_RB -->|Register metadata| DataHub
+    MDM -->|Register master data metadata: правила матчинга, версионирование| DataHub
+
+    %% Стилизация
+    classDef source fill:#e6f7ff,stroke:#1890ff,stroke-width:2px;
+    classDef integration fill:#fffbe6,stroke:#faad14,stroke-width:2px;
+    classDef master fill:#f6ffed,stroke:#52c41a,stroke-width:2px;
+    classDef analytics fill:#fff1f0,stroke:#ff4d4f,stroke-width:2px;
+    classDef metadata fill:#f9f0ff,stroke:#722ed1,stroke-width:2px;
+
+    class CRM_FU,CRM_RB,Core_FU,Cards_FU,Loans_FU,Core_RB,Cards_RB,Loans_RB source;
+    class IL integration;
+    class MDM master;
+    class DWH,BI,RegReport analytics;
+    class DataHub metadata;
