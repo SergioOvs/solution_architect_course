@@ -1,0 +1,84 @@
+flowchart TB
+    subgraph OpSystems[Операционные системы]
+        direction TB
+        CoreBanking[Core Banking]
+        CRM[CRM / Contact Center]
+        CardProc[Card Processing]
+        LoanSys[Loan System]
+    end
+
+    subgraph IntegrationLayer[Интеграционный слой]
+        direction LR
+        Kafka[Kafka<br>Событийная шина]
+        IL_API[API-шлюз / CDC]
+    end
+
+    subgraph MDM[MDM-хаб]
+        direction TB
+        PartyMDM[Party Data Management]
+        ProductMDM[Product Catalog]
+        RefDataMDM[Reference Data Management]
+    end
+
+    subgraph DWH[DWH на PostgreSQL]
+        direction TB
+        Staging[Staging<br>Зона приёма]
+        CoreData[Core data<br>Согласованные данные]
+        OLAP[OLAP-витрины<br>Регламентная отчётность]
+        Semantic[Семантический слой<br>Определения показателей]
+    end
+
+    subgraph Lakehouse[Data Lakehouse]
+        direction TB
+        Bronze[Bronze<br>Исходные данные]
+        Silver[Silver<br>Очищенные таблицы]
+        Gold[Gold<br>Готовые наборы для BI/ML]
+    end
+
+    subgraph AnalyticsTools[Инструменты аналитики]
+        direction LR
+        Trino[Trino<br>SQL-движок Lakehouse]
+        Airflow[Airflow<br>Оркестрация пайплайнов]
+        DataHub[DataHub<br>Каталог данных, lineage]
+        BI[BI-платформа<br>Дашборды, self-service]
+    end
+
+    OpSystems -->|CDC / события| Kafka
+    Kafka --> IL_API
+    IL_API --> Staging
+    IL_API --> Bronze
+
+    MDM -->|Мастер-данные| Staging
+    MDM -->|Мастер-данные| Bronze
+    MDM -->|Мастер-данные| Silver
+    MDM -->|Мастер-данные| Gold
+
+    Staging --> CoreData
+    CoreData --> OLAP
+    OLAP --> Semantic
+
+    Bronze --> Silver
+    Silver --> Gold
+
+    Airflow -->|ETL/ELT| Staging
+    Airflow -->|ETL/ELT| Bronze
+    Airflow -->|ETL/ELT| Silver
+    Airflow -->|ETL/ELT| Gold
+
+    Semantic -->|Витрины отчётности| BI
+    Gold -->|Готовые наборы BI/ML| BI
+    Gold -->|Данные таблиц| Trino
+    Trino -->|SQL-доступ к Gold| BI
+
+    Staging -->|Метаданные| DataHub
+    CoreData -->|Метаданные| DataHub
+    OLAP -->|Метаданные| DataHub
+    Bronze -->|Метаданные| DataHub
+    Silver -->|Метаданные| DataHub
+    Gold -->|Метаданные| DataHub
+    Kafka -->|Метаданные потоков| DataHub
+    Airflow -->|Lineage / метаданные запусков| DataHub
+    Trino -->|Метаданные исполняемых запросов| DataHub
+
+    BI -->|Отчёты| Users[Бизнес-пользователи<br>Руководство<br>Регуляторы]
+    DataHub -->|Просмотр метаданных| Users

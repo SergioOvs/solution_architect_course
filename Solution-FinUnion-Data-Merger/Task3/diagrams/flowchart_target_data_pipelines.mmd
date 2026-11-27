@@ -1,0 +1,161 @@
+flowchart TB
+    subgraph Legend[Легенда]
+        direction LR
+        L1[Источники данных]
+        L2[Интеграционный слой]
+        L3[Пайплайны — целевое состояние, 12 месяцев]
+        L4[Хранилища и приёмники]
+        L5[Управление данными]
+        L6[Сценарии больших данных — 12 месяцев]
+    end
+
+    subgraph Sources[Источники данных]
+        direction TB
+        CRM_FU[CRM FinUnion]
+        CRM_RB[CRM RetailBank]
+        Core_FU[Core Banking FinUnion]
+        Cards_FU[Card Processing FinUnion]
+        Loans_FU[Loan System FinUnion]
+        Core_RB[Core Banking RetailBank]
+        Cards_RB[Card Processing RetailBank]
+        Loans_RB[Loan System RetailBank]
+    end
+
+    subgraph Integration[Интеграционный слой]
+        direction LR
+        Kafka[Kafka<br>Событийная шина]
+        IL[Integration Layer<br>CDC / валидация / обогащение]
+    end
+
+    subgraph Pipelines[Пайплайны — 12 месяцев]
+        direction TB
+        PL1[PL-CUSTOMER<br>Клиентские данные<br>ETL · Airflow, dbt]
+        PL2[PL-FINFACTS<br>Финансовые факты<br>ETL/ELT + streaming-репликация в Lakehouse<br>Airflow, dbt, Kafka, Trino]
+        PL3[PL-CARD-EVENTS<br>Карточные операции и события каналов<br>Streaming/CDC + ELT · Kafka, Airflow, Trino, Iceberg]
+        PL4[PL-REG-REPORT<br>Регуляторная отчётность<br>Batch/Export · Airflow]
+        PL5[PL-INTERACTION-CONSENT<br>Обращения и согласия клиентов<br>CDC/ELT · Airflow, Kafka, DataHub]
+        PL6[PL-DOMAIN-DATA-PRODUCTS<br>Доменные data-продукты<br>ELT + публикация · Airflow, dbt, DataHub]
+    end
+
+    subgraph Storage[Хранилища и приёмники]
+        direction TB
+        MDM[MDM Customer Hub]
+        DWH[DWH PostgreSQL<br>staging => core => OLAP-витрины]
+        LH_Gold[Data Lakehouse<br>Gold]
+        Search[Search Engine]
+        DocMgmt[Document Management]
+        RegReport[Регуляторная отчётность<br>внешний потребитель]
+    end
+
+    subgraph Governance[Управление данными]
+        direction LR
+        DataHub[DataHub<br>Каталог, lineage, владельцы, контракты]
+        Airflow[Airflow<br>Оркестрация]
+    end
+
+    CRM_FU -->|CDC| IL
+    CRM_RB -->|CDC| IL
+    IL -->|Валидация, обогащение Client ID| PL1
+    PL1 -->|staging => core| DWH
+    PL1 -->|Gold-слой Lakehouse как доп. источник| LH_Gold
+
+    Core_FU -->|CDC/события| Kafka
+    Cards_FU -->|CDC/события| Kafka
+    Loans_FU -->|CDC/события| Kafka
+    Core_RB -->|CDC/события| Kafka
+    Cards_RB -->|CDC/события| Kafka
+    Loans_RB -->|CDC/события| Kafka
+    Kafka --> IL
+    IL --> PL2
+    PL2 -->|staging => core => OLAP-витрины| DWH
+    PL2 -->|Потоковая репликация в Lakehouse Gold| LH_Gold
+
+    Cards_FU -->|События каналов| Kafka
+    Cards_RB -->|События каналов| Kafka
+    Kafka -->|Streaming/CDC| PL3
+    PL3 -->|Bronze => Silver => Gold| LH_Gold
+
+    DWH -->|OLAP-витрины| PL4
+    PL4 -->|XML/XLSX/CSV, по расписанию| RegReport
+
+    CRM_FU -->|CDC| PL5
+    CRM_RB -->|CDC| PL5
+    PL5 -->|Полнотекстовый поиск| Search
+    PL5 -->|Хранение вложений| DocMgmt
+    PL5 -->|Витрины сервиса и комплаенса| DWH
+    PL5 -->|Метаданные, lineage| DataHub
+
+    DWH -->|OLAP-витрины| PL6
+    LH_Gold -->|Подготовленные наборы| PL6
+    MDM -->|Мастер-данные| PL6
+    PL6 -->|Публикация доменных продуктов| LH_Gold
+    PL6 -->|Каталог, контракты, владельцы| DataHub
+
+    Airflow -->|Оркестрация| PL1
+    Airflow -->|Оркестрация| PL2
+    Airflow -->|Оркестрация| PL3
+    Airflow -->|Оркестрация| PL4
+    Airflow -->|Оркестрация| PL5
+    Airflow -->|Оркестрация| PL6
+
+    DWH -->|SQL-доступ к витринам| BI[BI-платформа]
+    LH_Gold -->|SQL-доступ через Trino| BI
+
+    MDM -->|Мастер-данные| DWH
+    MDM -->|Мастер-данные| LH_Gold
+
+    PL1 -->|Метаданные| DataHub
+    PL2 -->|Метаданные| DataHub
+    PL3 -->|Метаданные| DataHub
+    PL4 -->|Метаданные| DataHub
+    PL5 -->|Метаданные| DataHub
+    PL6 -->|Метаданные| DataHub
+    Kafka -->|Метаданные потоков| DataHub
+    Airflow -->|Lineage / метаданные запусков| DataHub
+
+    subgraph Scenarios[Сценарии больших данных — 12 месяцев]
+        direction TB
+        ScenC[Сценарий В<br>Потоковая обработка карточных операций<br>Streaming/CDC + ELT · Bronze/Silver/Gold]
+        ScenD[Сценарий Г<br>Потоковая репликация финансовых фактов<br>в Lakehouse Gold]
+        ScenE[Сценарий Д<br>Публикация доменных data-продуктов<br>ELT + регистрация в DataHub]
+        ScenF[Сценарий Е<br>Обращения и согласия — near real-time<br>поиск и lineage]
+    end
+
+    Kafka -->|Поток карточных событий| ScenC
+    ScenC -->|Bronze/Silver/Gold| LH_Gold
+
+    IL -->|Поток финансовых фактов Kafka/CDC| ScenD
+    ScenD -->|Репликация в Gold| LH_Gold
+
+    DWH -->|OLAP-витрины| ScenE
+    LH_Gold -->|Подготовленные наборы| ScenE
+    MDM -->|Мастер-данные| ScenE
+    ScenE -->|Публикация продуктов| LH_Gold
+    ScenE -->|Каталог, контракты, владельцы| DataHub
+
+    CRM_FU -->|CDC обращений и согласий| ScenF
+    CRM_RB -->|CDC обращений и согласий| ScenF
+    ScenF -->|Полнотекстовый поиск| Search
+    ScenF -->|Хранение вложений| DocMgmt
+    ScenF -->|Витрины сервиса и комплаенса| DWH
+    ScenF -->|Lineage в DataHub| DataHub
+
+    classDef source fill:#e6f7ff,stroke:#1890ff,stroke-width:2px;
+    classDef integration fill:#fffbe6,stroke:#faad14,stroke-width:2px;
+    classDef pipeline fill:#e6d9ff,stroke:#722ed1,stroke-width:2px;
+    classDef storage fill:#fff1f0,stroke:#ff4d4f,stroke-width:2px;
+    classDef governance fill:#fffbe6,stroke:#d48806,stroke-width:2px;
+    classDef scenario fill:#fff7e6,stroke:#d48806,stroke-width:2px;
+
+    class CRM_FU,CRM_RB,Core_FU,Cards_FU,Loans_FU,Core_RB,Cards_RB,Loans_RB source;
+    class Kafka,IL integration;
+    class PL1,PL2,PL3,PL4,PL5,PL6 pipeline;
+    class MDM,DWH,LH_Gold,Search,DocMgmt,RegReport storage;
+    class DataHub,Airflow governance;
+    class ScenC,ScenD,ScenE,ScenF scenario;
+    class L1 source;
+    class L2 integration;
+    class L3 pipeline;
+    class L4 storage;
+    class L5 governance;
+    class L6 scenario;
