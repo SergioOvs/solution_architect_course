@@ -1,57 +1,53 @@
 flowchart TB
-    subgraph Legend[Легенда]
+    subgraph Legend["Легенда"]
         direction LR
-        L1[Источники данных]
-        L2[Интеграционный слой]
-        L3[Пайплайны — промежуточное состояние, 3 месяца]
-        L4[Хранилища и приёмники]
-        L5[Управление данными]
-        L6[Сценарии больших данных]
+        L1["Источники данных"]
+        L2["Интеграционный слой"]
+        L3["Пайплайны — промежуточное состояние, 3 месяца"]
+        L4["Хранилища и приёмники"]
+        L5["Управление данными"]
+        L6["Сценарии больших данных"]
     end
 
-    subgraph Sources[Источники данных]
+    subgraph Sources["Источники данных"]
         direction TB
-        CRM_FU[CRM FinUnion]
-        CRM_RB[CRM RetailBank]
-        Core_FU[Core Banking FinUnion]
-        Cards_FU[Card Processing FinUnion]
-        Loans_FU[Loan System FinUnion]
-        Core_RB[Core Banking RetailBank]
-        Cards_RB[Card Processing RetailBank]
-        Loans_RB[Loan System RetailBank]
+        CRM_FU["CRM FinUnion"]
+        CRM_RB["CRM RetailBank"]
+        Core_FU["Core Banking FinUnion"]
+        Cards_FU["Card Processing FinUnion"]
+        Loans_FU["Loan System FinUnion"]
+        Core_RB["Core Banking RetailBank"]
+        Cards_RB["Card Processing RetailBank"]
+        Loans_RB["Loan System RetailBank"]
     end
 
-    subgraph Integration[Интеграционный слой]
+    subgraph Integration["Интеграционный слой"]
         direction LR
-        Kafka[Kafka<br>Событийная шина]
-        IL[Integration Layer<br>CDC / валидация / обогащение]
+        IL["Integration Layer<br/>CDC / валидация / обогащение / Staging"]
     end
 
-    subgraph Pipelines[Пайплайны — 3 месяца]
+    subgraph Pipelines["Пайплайны — 3 месяца"]
         direction TB
-        PL1[PL-CUSTOMER<br>Клиентские данные<br>ETL · Airflow, dbt]
-        PL2[PL-FINFACTS<br>Финансовые факты<br>ETL/ELT · Airflow, dbt]
-        PL3[PL-CARD-EVENTS<br>Карточные операции и события каналов<br>Streaming/CDC + ELT · Kafka, Airflow, Trino, Iceberg]
-        PL4[PL-REG-REPORT<br>Регуляторная отчётность<br>Batch/Export · Airflow]
-        PL5[PL-INTERACTION-CONSENT<br>Обращения и согласия клиентов<br>CDC/ELT · Airflow, Kafka, DataHub]
+        PL1["PL-CUSTOMER<br>Клиентские данные<br>ETL Airflow, dbt"]
+        PL2["PL-FINFACTS<br>Финансовые факты<br>ETL/ELT Airflow, dbt"]
+        PL3["PL-CARD-EVENTS<br>Карточные операции и события каналов<br>сценарий большой истории: batch + CDC Airflow, dbt без Kafka на MVP"]
+        PL4["PL-REG-REPORT<br>Регуляторная отчётность<br>Batch/Export Airflow"]
+        PL5["PL-INTERACTION-CONSENT<br>Обращения и согласия клиентов<br>CDC/ELT Airflow, DataHub"]
     end
 
-    subgraph Storage[Хранилища и приёмники]
+    subgraph Storage["Хранилища и приёмники"]
         direction TB
-        MDM[MDM Customer Hub]
-        DWH[DWH PostgreSQL<br>staging => core => OLAP-витрины]
-        LH_Bronze[Data Lakehouse<br>Bronze]
-        LH_Silver[Data Lakehouse<br>Silver]
-        LH_Gold[Data Lakehouse<br>Gold]
-        Search[Search Engine]
-        DocMgmt[Document Management]
-        RegReport[Регуляторная отчётность<br>внешний потребитель]
+        MDM["MDM Customer Hub"]
+        DWH["DWH PostgreSQL<br>staging => core => OLAP-витрины"]
+        Search["Поисковый движок"]
+        ObjStore["Объектное хранилище"]
+        RegReport["Регуляторная отчётность<br>внешний потребитель"]
     end
 
-    subgraph Governance[Управление данными]
+    subgraph Governance["Управление данными"]
         direction LR
-        DataHub[DataHub<br>Каталог, lineage, владельцы]
-        Airflow[Airflow<br>Оркестрация]
+        DataHub["DataHub<br>Каталог, lineage, владельцы"]
+        Airflow["Airflow<br>Оркестрация"]
     end
 
     CRM_FU -->|CDC| IL
@@ -60,22 +56,18 @@ flowchart TB
     PL1 -->|staging => core| DWH
     PL1 -->|Мастер-данные| MDM
 
-    Core_FU -->|CDC/события| Kafka
-    Cards_FU -->|CDC/события| Kafka
-    Loans_FU -->|CDC/события| Kafka
-    Core_RB -->|CDC/события| Kafka
-    Cards_RB -->|CDC/события| Kafka
-    Loans_RB -->|CDC/события| Kafka
-    Kafka --> IL
+    Core_FU -->|CDC/события| IL
+    Cards_FU -->|CDC/события| IL
+    Loans_FU -->|CDC/события| IL
+    Core_RB -->|CDC/события| IL
+    Cards_RB -->|CDC/события| IL
+    Loans_RB -->|CDC/события| IL
     IL --> PL2
     PL2 -->|staging => core => OLAP-витрины| DWH
 
-    Cards_FU -->|События каналов| Kafka
-    Cards_RB -->|События каналов| Kafka
-    Kafka -->|Streaming/CDC| PL3
-    PL3 -->|Исходные события| LH_Bronze
-    LH_Bronze -->|Очистка, согласование| LH_Silver
-    LH_Silver -->|Готовые наборы| LH_Gold
+    Cards_FU -->|События каналов CDC| PL3
+    Cards_RB -->|События каналов CDC| PL3
+    PL3 -->|Сценарий большой истории: batch-архивы плюс CDC-поток свежих событий| DWH
 
     DWH -->|OLAP-витрины| PL4
     PL4 -->|XML/XLSX/CSV, по расписанию| RegReport
@@ -83,8 +75,9 @@ flowchart TB
     CRM_FU -->|CDC| PL5
     CRM_RB -->|CDC| PL5
     PL5 -->|Полнотекстовый поиск| Search
-    PL5 -->|Хранение вложений| DocMgmt
+    PL5 -->|Хранение вложений: новые договоры и согласия, MVP-объём Объектного хранилища| ObjStore
     PL5 -->|Метаданные, lineage| DataHub
+    ObjStore -->|Учётная запись документа: метаданные, FK| MDM
 
     Airflow -->|Оркестрация| PL1
     Airflow -->|Оркестрация| PL2
@@ -92,30 +85,26 @@ flowchart TB
     Airflow -->|Оркестрация| PL4
     Airflow -->|Оркестрация| PL5
 
-    DWH -->|SQL-доступ к витринам| BI[BI-платформа]
-    LH_Gold -->|SQL-доступ через Trino| BI
+    DWH -->|SQL-доступ к витринам| BI["BI-платформа"]
 
     MDM -->|Мастер-данные| DWH
-    MDM -->|Мастер-данные| LH_Silver
 
     PL1 -->|Метаданные| DataHub
     PL2 -->|Метаданные| DataHub
     PL3 -->|Метаданные| DataHub
     PL4 -->|Метаданные| DataHub
     PL5 -->|Метаданные| DataHub
-    Kafka -->|Метаданные потоков| DataHub
     Airflow -->|Lineage / метаданные запусков| DataHub
 
-    %% Сценарии больших данных (промежуточное состояние)
-    subgraph Scenarios[Сценарии больших данных — 3 месяца]
+    subgraph Scenarios["Сценарии больших данных — 3 месяца"]
         direction TB
-        ScenA[Сценарий А<br>История карточных операций после слияния<br>Batch архивы + streaming/CDC свежих событий]
-        ScenB[Сценарий Б<br>Архивные выгрузки клиентов и договоров<br>Batch + CDC]
+        ScenA["Сценарий А<br>История карточных операций после слияния<br>Batch-архивы плюс CDC свежих событий, DWH"]
+        ScenB["Сценарий Б<br>Архивные выгрузки клиентов и договоров<br>Batch плюс CDC, сканы — Объектное хранилище"]
     end
 
-    Kafka -->|Свежие события| ScenA
-    LH_Bronze -->|Архивы после слияния| ScenA
-    ScenA -->|Bronze/Silver/Gold| LH_Gold
+    Cards_FU -->|События каналов CDC, архивные выгрузки| ScenA
+    Cards_RB -->|События каналов CDC, архивные выгрузки| ScenA
+    ScenA -->|Сценарий большой истории: batch плюс CDC| DWH
 
     CRM_FU -->|Архивные выгрузки| ScenB
     CRM_RB -->|Архивные выгрузки| ScenB
@@ -123,8 +112,8 @@ flowchart TB
     Core_RB -->|Архивные выгрузки| ScenB
     Loans_FU -->|Архивные выгрузки| ScenB
     Loans_RB -->|Архивные выгрузки| ScenB
-    ScenB -->|Метаданные и таблицы| LH_Bronze
-    ScenB -->|Сканы документов| ObjStore[Объектное хранилище]
+    ScenB -->|Метаданные и таблицы| DWH
+    ScenB -->|Сканы документов: новые договоры и согласия, MVP-объём Объектного хранилища| ObjStore
 
     classDef source fill:#e6f7ff,stroke:#1890ff,stroke-width:2px;
     classDef integration fill:#fffbe6,stroke:#faad14,stroke-width:2px;
@@ -134,9 +123,9 @@ flowchart TB
     classDef scenario fill:#fff7e6,stroke:#d48806,stroke-width:2px;
 
     class CRM_FU,CRM_RB,Core_FU,Cards_FU,Loans_FU,Core_RB,Cards_RB,Loans_RB source;
-    class Kafka,IL integration;
+    class IL integration;
     class PL1,PL2,PL3,PL4,PL5 pipeline;
-    class MDM,DWH,LH_Bronze,LH_Silver,LH_Gold,Search,DocMgmt,RegReport storage;
+    class MDM,DWH,Search,ObjStore,RegReport storage;
     class DataHub,Airflow governance;
     class ScenA,ScenB scenario;
     class L1 source;

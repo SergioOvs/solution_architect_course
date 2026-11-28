@@ -1,5 +1,4 @@
 flowchart LR
-
     subgraph Sources[Источники данных]
         CRM_FU[CRM FinUnion]
         CRM_RB[CRM RetailBank]
@@ -9,9 +8,13 @@ flowchart LR
         Core_RB[Core Banking RetailBank]
         Cards_RB[Card Processing RetailBank]
         Loans_RB[Loan System RetailBank]
+        Docs_FU[Документальные системы FinUnion]
+        Docs_RB[Документальные системы RetailBank]
+        Risk_FU[Риск-системы FinUnion]
+        Risk_RB[Риск-системы RetailBank]
     end
 
-    subgraph Integration[Интеграционный слой<br>CDC/ETL + Staging]
+    subgraph Integration[Интеграционный слой<br/>CDC / ETL + Staging]
         IL[Integration Layer]
     end
 
@@ -21,59 +24,86 @@ flowchart LR
 
     subgraph Analytics[Аналитика и отчётность]
         DWH[DWH]
+        Lakehouse[Data Lakehouse]
         BI[BI]
         RegReport[Регуляторная отчётность]
+    end
+
+    subgraph Storage[Хранилища]
+        ObjStore[Объектное хранилище]
     end
 
     subgraph Metadata[Каталог данных]
         DataHub[DataHub / Каталог данных]
     end
 
+    subgraph Consumers[Потребители]
+        Search[Поисковый движок]
+        Apps[Приложения]
+    end
 
-    CRM_FU -->|Create/Read/Update/Validate/Enrich/Aggregate: клиенты| MDM
-    CRM_RB -->|Create/Read/Update/Validate/Enrich/Aggregate: клиенты| MDM
-    Core_FU -->|Enrich: доп. атрибуты клиентов| MDM
-    Core_RB -->|Enrich: доп. атрибуты клиентов| MDM
+    CRM_FU -->|"Create/Read/Update/Validate/Enrich/Aggregate: клиенты"| MDM
+    CRM_RB -->|"Create/Read/Update/Validate/Enrich/Aggregate: клиенты"| MDM
 
-    MDM -->|Push Update: GlobalPartyID, справочники| IL
+    Core_FU -->|"Enrich: доп. атрибуты клиентов"| MDM
+    Core_RB -->|"Enrich: доп. атрибуты клиентов"| MDM
 
-    IL -->|Update: единый Client ID, справочники| Core_FU
-    IL -->|Update: единый Client ID, справочники| Cards_FU
-    IL -->|Update: единый Client ID, справочники| Loans_FU
-    IL -->|Update: единый Client ID, справочники| Core_RB
-    IL -->|Update: единый Client ID, справочники| Cards_RB
-    IL -->|Update: единый Client ID, справочники| Loans_RB
+    CRM_FU -->|"1.3 Index/Enrich: обращения, согласия"| Search
+    CRM_RB -->|"1.3 Index/Enrich: обращения, согласия"| Search
 
-    Core_FU -->|Create/Read/Update/Validate/Enrich: счета, транзакции, платежи| IL
-    Cards_FU -->|Create/Read/Update/Validate/Enrich: карты, транзакции| IL
-    Loans_FU -->|Create/Read/Update/Validate/Enrich: кредиты| IL
-    Core_RB -->|Create/Read/Update/Validate/Enrich: счета, транзакции, платежи| IL
-    Cards_RB -->|Create/Read/Update/Validate/Enrich: карты, транзакции| IL
-    Loans_RB -->|Create/Read/Update/Validate/Enrich: кредиты| IL
+    Docs_FU -->|"1.4 Create/Update/Validate: файл документа"| ObjStore
+    Docs_RB -->|"1.4 Create/Update/Validate: файл документа"| ObjStore
 
-    IL -->|Extract/Transform/Load/Aggregate/Validate: финансовые факты с привязкой к клиентам| DWH
+    ObjStore -->|"1.5 Register/Enrich/Validate: учётная запись документа"| MDM
 
-    DWH -->|Read: витрины отчётности, метрики бизнеса| BI
+    MDM -->|"Push Update: GlobalPartyID, справочники"| IL
 
-    DWH -->|Export/Aggregate: регуляторные отчёты| RegReport
+    IL -->|"Update: единый Client ID, справочники"| Core_FU
+    IL -->|"Update: единый Client ID, справочники"| Cards_FU
+    IL -->|"Update: единый Client ID, справочники"| Loans_FU
+    IL -->|"Update: единый Client ID, справочники"| Core_RB
+    IL -->|"Update: единый Client ID, справочники"| Cards_RB
+    IL -->|"Update: единый Client ID, справочники"| Loans_RB
 
-    Core_FU -->|Register metadata: сущности, источники| DataHub
-    Cards_FU -->|Register metadata| DataHub
-    Loans_FU -->|Register metadata| DataHub
-    Core_RB -->|Register metadata| DataHub
-    Cards_RB -->|Register metadata| DataHub
-    Loans_RB -->|Register metadata| DataHub
-    MDM -->|Register master data metadata: правила матчинга, версионирование| DataHub
+    Core_FU -->|"0.1/3.1 Create/Read/Update/Validate/Enrich: счета, транзакции, платежи"| IL
+    Cards_FU -->|"0.1/3.1 Create/Read/Update/Validate/Enrich: карты, транзакции"| IL
+    Loans_FU -->|"0.1/3.1 Create/Read/Update/Validate/Enrich: кредиты"| IL
+    Core_RB -->|"0.1/3.1 Create/Read/Update/Validate/Enrich: счета, транзакции, платежи"| IL
+    Cards_RB -->|"0.1/3.1 Create/Read/Update/Validate/Enrich: карты, транзакции"| IL
+    Loans_RB -->|"0.1/3.1 Create/Read/Update/Validate/Enrich: кредиты"| IL
 
-    %% Стилизация
+    Risk_FU -->|"3.2 Create/Validate/Aggregate: отчётные значения скоринга"| DWH
+    Risk_RB -->|"3.2 Create/Validate/Aggregate: отчётные значения скоринга"| DWH
+
+    Risk_FU -->|"3.3 Create/Enrich: событийные/ML-данные скоринга, антифрод"| Lakehouse
+
+    IL -->|"Extract/Transform/Load/Aggregate/Validate: финансовые факты с привязкой к Client ID"| DWH
+
+    DWH -->|"Read: витрины отчётности, метрики бизнеса"| BI
+
+    DWH -->|"Export/Aggregate: регуляторные отчёты"| RegReport
+
+    Core_FU -->|"Register metadata: сущности, источники, владельцы, SLA"| DataHub
+    Cards_FU -->|"Register metadata"| DataHub
+    Loans_FU -->|"Register metadata"| DataHub
+    Core_RB -->|"Register metadata"| DataHub
+    Cards_RB -->|"Register metadata"| DataHub
+    Loans_RB -->|"Register metadata"| DataHub
+
+    MDM -->|"Register master data metadata: правила матчинга, версионирование"| DataHub
+
     classDef source fill:#e6f7ff,stroke:#1890ff,stroke-width:2px;
-    classDef integration fill:#fffbe6,stroke:#faad14,stroke-width:2px;
+    classDef ingestion fill:#fffbe6,stroke:#faad14,stroke-width:2px;
     classDef master fill:#f6ffed,stroke:#52c41a,stroke-width:2px;
     classDef analytics fill:#fff1f0,stroke:#ff4d4f,stroke-width:2px;
+    classDef storage fill:#fff1f0,stroke:#ff4d4f,stroke-width:2px;
+    classDef consumers fill:#f9f0ff,stroke:#722ed1,stroke-width:2px;
     classDef metadata fill:#f9f0ff,stroke:#722ed1,stroke-width:2px;
 
-    class CRM_FU,CRM_RB,Core_FU,Cards_FU,Loans_FU,Core_RB,Cards_RB,Loans_RB source;
-    class IL integration;
+    class CRM_FU,CRM_RB,Core_FU,Cards_FU,Loans_FU,Core_RB,Cards_RB,Loans_RB,Docs_FU,Docs_RB,Risk_FU,Risk_RB source;
+    class IL ingestion;
     class MDM master;
-    class DWH,BI,RegReport analytics;
+    class DWH,Lakehouse,BI,RegReport analytics;
+    class ObjStore storage;
+    class Search,Apps consumers;
     class DataHub metadata;

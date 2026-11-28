@@ -1,6 +1,6 @@
 erDiagram
-    Party ||--o{ Individual : "является"
-    Party ||--o{ Organization : "является"
+    Party ||--o| Individual : "эксклюзивный подтип (XOR)"
+    Party ||--o| Organization : "эксклюзивный подтип (XOR)"
     Party ||--o{ Account : "владеет"
     Party ||--o{ Agreement : "сторона"
     Party ||--o{ Loan : "заёмщик"
@@ -13,7 +13,7 @@ erDiagram
     Account ||--o{ Transaction : "проводка"
     Account }o--|| Product : "продукт"
     Account }o--|| Agreement : "договор"
-    Account ||--o{ Payment : "расчёт"
+    Account }o--|| ReferenceData : "тариф/сегмент"
 
     Card ||--o{ Transaction : "проводка"
     Card }o--|| Product : "продукт"
@@ -24,40 +24,56 @@ erDiagram
     Loan ||--o{ RiskScoring : "скоринг"
 
     Agreement }o--|| Product : "продукт"
-    Agreement }o--|| Document : "документ"
+    Agreement }o--|| ReferenceData : "тип/категория"
+    Agreement ||--o{ Document : "документ"
 
     Transaction }o--|| Product : "продукт"
+    Transaction }o--|| Agreement : "договор"
 
     Payment ||--|| Transaction : "расчёт по транзакции"
+    Payment }o--|| Account : "счёт (XOR с loanId)"
+    Payment }o--|| Loan : "кредит (XOR с accountId)"
 
     Interaction }o--|| Product : "продукт"
-    Interaction }o--|| Document : "документ"
+    Interaction ||--o{ Document : "документ"
 
     Consent }o--|| Product : "продукт"
-    Consent }o--|| Document : "документ"
+    Consent ||--o{ Document : "документ"
 
     Document }o--|| Product : "продукт"
 
-    Individual }o--|| Account : "владелец"
-    Individual }o--|| Agreement : "сторона"
-    Individual }o--|| Loan : "заёмщик"
-    Individual }o--|| Interaction : "инициатор"
-    Individual }o--|| Consent : "держатель"
-    Individual }o--|| Document : "владелец"
+    ReferenceData ||--o{ Product : "категория/тариф"
 
-    Organization }o--|| Account : "владелец"
-    Organization }o--|| Agreement : "сторона"
-    Organization }o--|| Loan : "заёмщик"
-    Organization }o--|| Interaction : "инициатор"
-    Organization }o--|| Consent : "держатель"
-    Organization }o--|| Document : "владелец"
-
-
-    Product {
+    Party {
         string ID PK
-        string name
+        string globalPartyID
         string type
         string status
+        date createdAt
+    }
+    Individual {
+        string ID PK
+        string fullName
+        string INN
+        string passport
+        date birthDate
+        string contacts
+        string segment
+        string status
+        string partyId FK
+    }
+    Organization {
+        string ID PK
+        string name
+        string INN_OGRN_KPP
+        string legalAddress
+        string factAddress
+        string contacts
+        string segment
+        string status
+        date regDate
+        string founders
+        string partyId FK
     }
     Account {
         string ID PK
@@ -70,6 +86,7 @@ erDiagram
         string partyId FK
         string productId FK
         string agreementId FK
+        string tariffRef FK
     }
     Card {
         string ID PK
@@ -97,6 +114,7 @@ erDiagram
     Agreement {
         string ID PK
         string type
+        string typeRef FK
         date date
         string status
         string partyId FK
@@ -113,6 +131,7 @@ erDiagram
         string accountId FK
         string cardId FK
         string productId FK
+        string agreementId FK
     }
     Payment {
         string ID PK
@@ -124,6 +143,7 @@ erDiagram
         string status
         string transactionId FK
         string accountId FK
+        string loanId FK
         string partyId FK
     }
     Interaction {
@@ -171,34 +191,18 @@ erDiagram
         string partyId FK
         string loanId FK
     }
-    Party {
-        string ID PK
-        string globalPartyID
-        string type
-        string status
-        date createdAt
-    }
-    Individual {
-        string ID PK
-        string fullName
-        string INN
-        string passport
-        date birthDate
-        string contacts
-        string segment
-        string status
-        string partyId FK
-    }
-    Organization {
+    Product {
         string ID PK
         string name
-        string INN_OGRN_KPP
-        string legalAddress
-        string factAddress
-        string contacts
-        string segment
+        string type
+        string conditions
+        string tariffRef FK
         string status
-        date regDate
-        string founders
-        string partyId FK
+    }
+    ReferenceData {
+        string ID PK
+        string code
+        string name
+        string type
+        string status
     }

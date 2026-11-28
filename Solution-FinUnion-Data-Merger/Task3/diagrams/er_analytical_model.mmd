@@ -1,12 +1,12 @@
 erDiagram
-    fact_transactions ||--o{ dim_customer : "customer_key FK"
-    fact_transactions ||--o{ dim_account : "account_key FK"
-    fact_transactions ||--o{ dim_card : "card_key FK (null для некарточных)"
-    fact_transactions ||--o{ dim_product : "product_key FK"
-    fact_transactions ||--o{ dim_agreement : "agreement_key FK"
-    fact_transactions ||--o{ dim_channel : "channel_key FK"
-    fact_transactions ||--o{ dim_date : "transaction_date_key FK"
-    fact_transactions ||--o{ dim_currency : "currency_key FK"
+    dim_customer ||--o{ fact_transactions : "customer_key FK"
+    dim_account ||--o{ fact_transactions : "account_key FK"
+    dim_card ||--o{ fact_transactions : "card_key FK (null для некарточных)"
+    dim_product ||--o{ fact_transactions : "product_key FK"
+    dim_agreement ||--o{ fact_transactions : "agreement_key FK"
+    dim_channel ||--o{ fact_transactions : "channel_key FK"
+    dim_date ||--o{ fact_transactions : "transaction_date_key FK"
+    dim_currency ||--o{ fact_transactions : "currency_key FK"
 
     fact_transactions {
         bigint transaction_key PK
@@ -21,7 +21,7 @@ erDiagram
         int channel_key FK
         int currency_key FK
         number amount
-        number amount_rub "Пересчёт в core DWH"
+        number amount_rub "Пересчёт в core-слое DWH (PL-FINFACTS)"
         number fee_amount
         string transaction_type
         string transaction_status
@@ -31,15 +31,15 @@ erDiagram
 
     dim_customer {
         int customer_key PK
-        string global_party_id "Бизнес-ключ, MDM-хаб"
+        string global_party_id "Бизнес-ключ: GlobalPartyID из MDM Customer Hub"
         string customer_type "Individual/Organization"
-        string segment
+        string segment "Сегмент (MDM Reference Data №11)"
         string status
     }
 
     dim_account {
         int account_key PK
-        string global_account_id "Бизнес-ключ"
+        string global_account_id "Бизнес-ключ: GlobalAccountID из MDM/Core"
         string account_type
         string currency_code
         string account_status
@@ -56,10 +56,11 @@ erDiagram
 
     dim_product {
         int product_key PK
-        string product_id "Бизнес-ключ, MDM Product Catalog"
+        string product_id "Бизнес-ключ: MDM Product Catalog (сущность «Продукт» №8)"
         string product_name
         string product_type
         string product_status
+        string tariff_code "Тариф (MDM Reference Data №11, не отдельное измерение)"
     }
 
     dim_agreement {
