@@ -1,0 +1,208 @@
+erDiagram
+    Party ||--o| Individual : "эксклюзивный подтип (XOR)"
+    Party ||--o| Organization : "эксклюзивный подтип (XOR)"
+    Party ||--o{ Account : "владеет"
+    Party ||--o{ Agreement : "сторона"
+    Party ||--o{ Loan : "заёмщик"
+    Party ||--o{ Interaction : "инициатор"
+    Party ||--o{ Consent : "держатель"
+    Party ||--o{ Document : "владелец"
+    Party ||--o{ RiskScoring : "имеет"
+
+    Account ||--o{ Card : "выдана"
+    Account ||--o{ Transaction : "проводка"
+    Account }o--|| Product : "продукт"
+    Account }o--|| Agreement : "договор"
+    Account }o--|| ReferenceData : "тариф/сегмент"
+
+    Card ||--o{ Transaction : "проводка"
+    Card }o--|| Product : "продукт"
+
+    Loan ||--o{ Payment : "погашение"
+    Loan }o--|| Product : "продукт"
+    Loan }o--|| Agreement : "договор"
+    Loan ||--o{ RiskScoring : "скоринг"
+
+    Agreement }o--|| Product : "продукт"
+    Agreement }o--|| ReferenceData : "тип/категория"
+    Agreement ||--o{ Document : "документ"
+
+    Transaction }o--|| Product : "продукт"
+    Transaction }o--|| Agreement : "договор"
+
+    Payment ||--|| Transaction : "расчёт по транзакции"
+    Payment }o--|| Account : "счёт (XOR с loanId)"
+    Payment }o--|| Loan : "кредит (XOR с accountId)"
+
+    Interaction }o--|| Product : "продукт"
+    Interaction ||--o{ Document : "документ"
+
+    Consent }o--|| Product : "продукт"
+    Consent ||--o{ Document : "документ"
+
+    Document }o--|| Product : "продукт"
+
+    ReferenceData ||--o{ Product : "категория/тариф"
+
+    Party {
+        string ID PK
+        string globalPartyID
+        string type
+        string status
+        date createdAt
+    }
+    Individual {
+        string ID PK
+        string fullName
+        string INN
+        string passport
+        date birthDate
+        string contacts
+        string segment
+        string status
+        string partyId FK
+    }
+    Organization {
+        string ID PK
+        string name
+        string INN_OGRN_KPP
+        string legalAddress
+        string factAddress
+        string contacts
+        string segment
+        string status
+        date regDate
+        string founders
+        string partyId FK
+    }
+    Account {
+        string ID PK
+        string globalAccountID
+        string currency
+        string status
+        date openDate
+        date closeDate
+        number balance
+        string partyId FK
+        string productId FK
+        string agreementId FK
+        string tariffRef FK
+    }
+    Card {
+        string ID PK
+        string globalCardID
+        string maskedPAN
+        string type
+        string status
+        date issueDate
+        date expiryDate
+        number limit
+        string accountId FK
+        string productId FK
+    }
+    Loan {
+        string ID PK
+        string globalLoanID
+        number amount
+        number term
+        number rate
+        string status
+        string partyId FK
+        string agreementId FK
+        string productId FK
+    }
+    Agreement {
+        string ID PK
+        string type
+        string typeRef FK
+        date date
+        string status
+        string partyId FK
+        string productId FK
+    }
+    Transaction {
+        string ID PK
+        string globalTransactionID
+        date date
+        number amount
+        string type
+        string status
+        string channel
+        string accountId FK
+        string cardId FK
+        string productId FK
+        string agreementId FK
+    }
+    Payment {
+        string ID PK
+        string globalPaymentID
+        number amount
+        date date
+        string sender
+        string receiver
+        string status
+        string transactionId FK
+        string accountId FK
+        string loanId FK
+        string partyId FK
+    }
+    Interaction {
+        string ID PK
+        string globalInteractionID
+        string channel
+        string topic
+        string status
+        date date
+        string result
+        string partyId FK
+        string productId FK
+    }
+    Consent {
+        string ID PK
+        string globalConsentID
+        string type
+        string channel
+        date date
+        string status
+        string partyId FK
+        string productId FK
+    }
+    Document {
+        string ID PK
+        string globalDocumentID
+        string type
+        date date
+        string status
+        string owner
+        string fileRef
+        string partyId FK
+        string agreementId FK
+        string interactionId FK
+        string consentId FK
+        string productId FK
+    }
+    RiskScoring {
+        string ID PK
+        string globalRiskID
+        string type
+        number value
+        date date
+        string source
+        string partyId FK
+        string loanId FK
+    }
+    Product {
+        string ID PK
+        string name
+        string type
+        string conditions
+        string tariffRef FK
+        string status
+    }
+    ReferenceData {
+        string ID PK
+        string code
+        string name
+        string type
+        string status
+    }
