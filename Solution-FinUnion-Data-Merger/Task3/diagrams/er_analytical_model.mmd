@@ -1,0 +1,93 @@
+erDiagram
+    dim_customer ||--o{ fact_transactions : "customer_key FK"
+    dim_account ||--o{ fact_transactions : "account_key FK"
+    dim_card ||--o{ fact_transactions : "card_key FK (null для некарточных)"
+    dim_product ||--o{ fact_transactions : "product_key FK"
+    dim_agreement ||--o{ fact_transactions : "agreement_key FK"
+    dim_channel ||--o{ fact_transactions : "channel_key FK"
+    dim_date ||--o{ fact_transactions : "transaction_date_key FK"
+    dim_currency ||--o{ fact_transactions : "currency_key FK"
+
+    fact_transactions {
+        bigint transaction_key PK
+        string source_transaction_id "Бизнес-ключ"
+        string source_system_code
+        int transaction_date_key FK
+        int customer_key FK
+        int account_key FK
+        int card_key FK "null для некарточных операций"
+        int product_key FK
+        int agreement_key FK
+        int channel_key FK
+        int currency_key FK
+        number amount
+        number amount_rub "Пересчёт в core-слое DWH (PL-FINFACTS)"
+        number fee_amount
+        string transaction_type
+        string transaction_status
+        boolean is_card_transaction
+        string load_id "Дедупликация CDC/ELT"
+    }
+
+    dim_customer {
+        int customer_key PK
+        string global_party_id "Бизнес-ключ: GlobalPartyID из MDM Customer Hub"
+        string customer_type "Individual/Organization"
+        string segment "Сегмент (MDM Reference Data №11)"
+        string status
+    }
+
+    dim_account {
+        int account_key PK
+        string global_account_id "Бизнес-ключ: GlobalAccountID из MDM/Core"
+        string account_type
+        string currency_code
+        string account_status
+        date open_date
+    }
+
+    dim_card {
+        int card_key PK
+        string masked_pan
+        string card_type
+        string card_status
+        date expiry_date
+    }
+
+    dim_product {
+        int product_key PK
+        string product_id "Бизнес-ключ: MDM Product Catalog (сущность «Продукт» №8)"
+        string product_name
+        string product_type
+        string product_status
+        string tariff_code "Тариф (MDM Reference Data №11, не отдельное измерение)"
+    }
+
+    dim_agreement {
+        int agreement_key PK
+        string agreement_id "Бизнес-ключ"
+        string agreement_type
+        string agreement_status
+    }
+
+    dim_channel {
+        int channel_key PK
+        string channel_name
+        string channel_type
+    }
+
+    dim_date {
+        int date_key PK
+        date date
+        int day_of_week
+        int week
+        int month
+        int quarter
+        int year
+    }
+
+    dim_currency {
+        int currency_key PK
+        string currency_code "ISO"
+        string currency_name
+    }

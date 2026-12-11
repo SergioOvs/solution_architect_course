@@ -1,0 +1,119 @@
+flowchart TB
+    subgraph OpSystems["Операционные системы"]
+        direction TB
+        CoreBanking["Core Banking"]
+        CRM["CRM / Contact Center"]
+        CardProc["Card Processing"]
+        LoanSys["Loan System"]
+        DocSystems["Документальные системы обеих платформ"]
+    end
+
+    subgraph IntegrationLayer["Интеграционный слой"]
+        direction LR
+        Kafka["Kafka<br>Событийная шина"]
+        IL_API["API-шлюз / CDC"]
+    end
+
+    subgraph MDM["MDM Customer Hub"]
+        direction TB
+        PartyMDM["Party Data Management"]
+        ProductMDM["Product Catalog"]
+        RefDataMDM["Reference Data Management"]
+    end
+
+    subgraph DWH["DWH на PostgreSQL"]
+        direction TB
+        Staging["Staging<br>Зона приёма"]
+        CoreData["Core data<br>Согласованные данные"]
+        OLAP["OLAP-витрины<br>Регламентная отчётность"]
+        Semantic["Семантический слой<br>Определения показателей"]
+    end
+
+    subgraph Lakehouse["Data Lakehouse"]
+        direction TB
+        Bronze["Bronze<br>Исходные данные"]
+        Silver["Silver<br>Очищенные таблицы"]
+        Gold["Gold<br>Готовые наборы для BI/ML"]
+    end
+
+    subgraph AnalyticsTools["Инструменты аналитики"]
+        direction LR
+        Trino["Trino<br>SQL-движок Lakehouse"]
+        Airflow["Airflow<br>Оркестрация пайплайнов"]
+        DataHub["DataHub<br>Каталог данных, lineage"]
+        BI["BI-платформа<br>Дашборды, self-service"]
+    end
+
+    Search["Поисковый движок"]
+    ObjStore["Объектное хранилище"]
+    RiskSys["Риск-системы FinUnion и RetailBank"]
+    RegReport["Регуляторная отчётность"]
+
+    OpSystems -->|CDC / события| Kafka
+    Kafka --> IL_API
+    IL_API --> Staging
+    IL_API --> Bronze
+
+    MDM -->|Мастер-данные| Staging
+    MDM -->|Мастер-данные| Bronze
+    MDM -->|Мастер-данные| Silver
+    MDM -->|Мастер-данные| Gold
+
+    Staging --> CoreData
+    CoreData --> OLAP
+    OLAP --> Semantic
+
+    Bronze --> Silver
+    Silver --> Gold
+
+    Airflow -->|ETL/ELT| Staging
+    Airflow -->|ETL/ELT| Bronze
+    Airflow -->|ETL/ELT| Silver
+    Airflow -->|ETL/ELT| Gold
+
+    Semantic -->|Витрины отчётности| BI
+    Gold -->|Готовые наборы BI/ML| BI
+    Gold -->|Данные таблиц| Trino
+    Trino -->|SQL-доступ к Gold| BI
+
+    CRM -->|Поисковый индекс обращений и согласий, проекция записи CRM| Search
+
+    DocSystems -->|Файлы документов: сканы договоров, KYC, согласия, вложения| ObjStore
+    ObjStore -->|Учётная запись документа: метаданные, FK| MDM
+
+    RiskSys -->|События скоринга и антифрода, streaming, обе платформы в цели| Bronze
+    RiskSys -->|Отчётные значения RiskScoring, batch по регламенту| DWH
+
+    OLAP -->|Выгрузка регуляторной отчётности: XML/XLSX/CSV по регламенту| RegReport
+
+    Staging -->|Метаданные| DataHub
+    CoreData -->|Метаданные| DataHub
+    OLAP -->|Метаданные| DataHub
+    Bronze -->|Метаданные| DataHub
+    Silver -->|Метаданные| DataHub
+    Gold -->|Метаданные| DataHub
+    Kafka -->|Метаданные потоков| DataHub
+    Airflow -->|Lineage / метаданные запусков| DataHub
+    Trino -->|Метаданные исполняемых запросов| DataHub
+    RiskSys -->|Метаданные| DataHub
+
+    BI -->|Отчёты| Users["Бизнес-пользователи<br>Руководство<br>Регуляторы"]
+    DataHub -->|Просмотр метаданных| Users
+
+    classDef source fill:#e6f7ff,stroke:#1890ff,stroke-width:2px;
+    classDef integration fill:#fffbe6,stroke:#faad14,stroke-width:2px;
+    classDef master fill:#f6ffed,stroke:#52c41a,stroke-width:2px;
+    classDef dwh fill:#fff1f0,stroke:#ff4d4f,stroke-width:2px;
+    classDef lakehouse fill:#fff1f0,stroke:#ff4d4f,stroke-width:2px;
+    classDef analytics fill:#f9f0ff,stroke:#722ed1,stroke-width:2px;
+    classDef storage fill:#fff1f0,stroke:#ff4d4f,stroke-width:2px;
+    classDef external fill:#f0f0f0,stroke:#888888,stroke-width:2px,stroke-dasharray: 5 5;
+
+    class CoreBanking,CRM,CardProc,LoanSys,DocSystems source;
+    class Kafka,IL_API integration;
+    class PartyMDM,ProductMDM,RefDataMDM master;
+    class Staging,CoreData,OLAP,Semantic dwh;
+    class Bronze,Silver,Gold lakehouse;
+    class Trino,Airflow,DataHub,BI analytics;
+    class Search,ObjStore storage;
+    class RegReport external;
