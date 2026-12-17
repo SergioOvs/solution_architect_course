@@ -1,0 +1,33 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+title C4 Container: Прогноз годового уровня просрочки по портфелю кредитов МСБ
+
+Person(BusinessOwner, "Руководитель рисков/бухгалтерии", "Принимает решения по резервам и лимитам")
+
+System_Boundary(retailbank, "RetailBank") {
+    Container(api_gateway, "API-шлюз")
+    Container(loans_service, "Сервис приёма кредитов", "Приём портфеля/сегментов кредитов")
+    Container(loans_features, "Сервис признаков кредитов", "Признаки кредитов и заёмщиков")
+    Container(forecast_service, "Сервис прогноза просрочки", "Модель регрессии, прогноз доли просрочки")
+    Container(forecast_model, "Модель прогноза просрочки", "Обучаемая регрессия")
+    Container(validator_loans, "Валидатор результата", "Схема ответа, непротиворечивость")
+    Container(reserves_service, "Сервис планирования резервов/лимитов", "Расчёт резервов и лимитов")
+    Container(journal_loans, "Журнал решений", "Аудит прогнозов и решений")
+    Container(monitoring_loans, "Мониторинг-сервис", "Метрики входа, модели, бизнес-метрик")
+}
+
+System_Ext(Credit_System, "Система учёта кредитов")
+
+Rel(Credit_System, api_gateway, "Передаёт данные кредитов", "API")
+Rel(api_gateway, loans_service, "Маршрутизирует", "Внутренний вызов")
+Rel(loans_service, loans_features, "Извлекает признаки", "API признаков")
+Rel(loans_service, forecast_service, "Запускает прогноз", "Вызов")
+Rel(forecast_service, forecast_model, "Вызывает модель", "Инференс")
+Rel(forecast_service, validator_loans, "Валидация результата", "Валидация")
+Rel(validator_loans, reserves_service, "Передаёт прогноз", "Вызов")
+Rel(reserves_service, Credit_System, "Обновляет резервы/лимиты", "API")
+Rel(forecast_service, monitoring_loans, "Метрики модели", "Метрики")
+Rel(loans_service, monitoring_loans, "Метрики входа", "Метрики")
+Rel(Credit_System, monitoring_loans, "Бизнес-метрики", "Интеграция")
+@enduml

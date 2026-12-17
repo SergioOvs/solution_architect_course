@@ -1,0 +1,43 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+title C4 Container: ИИ-сервис выявления подозрительных операций (флагман)
+
+Person(Expert, "Эксперт финмониторинга", "Подтверждает/отклоняет рекомендации в UI")
+
+System_Boundary(retailbank, "RetailBank") {
+    Container(api_gateway, "API-шлюз", "Входной контур, аутентификация, квоты")
+    Container(op_service, "Сервис приёма операций", "Приём потока, нормализация, формирование задания")
+    Container(features_service, "Сервис признаков", "Вычисление признаков, кэш")
+    Container(queue, "Очередь проверки", "Буферизация заданий под лимит экспертов")
+    Container(scoring_service, "Сервис скоринга", "Модель, калибровка, порог, рекомендация со ссылкой на источники")
+    Container(model, "Модель классификации", "Обучаемая закономерность подозрительности")
+    Container(rules_service, "Сервис детерминированных правил", "Инварианты, бизнес-правила, внешние сигналы")
+    Container(validator, "Валидатор контракта результата", "Схема ответа, ссылки на источники, непротиворечивость")
+    Container(prioritizer, "Сервис приоритизации очереди эксперта", "Ранжирование по риску и стоимости ошибки")
+    Container(expert_ui, "Рабочее место эксперта", "Интерфейс подтверждения, просмотр источников, фиксация причины")
+    Container(journal, "Журнал решений", "Аудит хода решения, версий, действий человека")
+    Container(monitoring, "Мониторинг-сервис", "Сбор метрик, алёрты")
+}
+
+System_Ext(Claims_System, "Система выплат и учёта операций")
+System_Ext(External_Services, "Внешние сервисы признаков")
+
+Rel(Claims_System, api_gateway, "Передаёт операции", "API")
+Rel(api_gateway, op_service, "Маршрутизирует запросы", "Внутренний вызов")
+Rel(op_service, features_service, "Запрашивает признаки", "API признаков")
+Rel(features_service, External_Services, "Получает справочники", "API внешних сервисов")
+Rel(op_service, queue, "Отправляет задание на проверку", "Очередь")
+Rel(queue, scoring_service, "Передаёт задание", "Очередь")
+Rel(scoring_service, model, "Вызывает модель", "Инференс")
+Rel(scoring_service, rules_service, "Проверяет инварианты", "Вызов правил")
+Rel(scoring_service, validator, "Проверка схемы результата", "Валидация")
+Rel(validator, prioritizer, "Передаёт валидированный результат", "Вызов")
+Rel(prioritizer, expert_ui, "Отображает приоритизированную очередь", "UI")
+Rel(Expert, expert_ui, "Подтверждает/отклоняет", "Действие пользователя")
+Rel(expert_ui, journal, "Фиксирует решение", "Логирование")
+Rel(scoring_service, monitoring, "Отправляет метрики модели", "Метрики")
+Rel(op_service, monitoring, "Отправляет метрики входа", "Метрики")
+Rel(queue, monitoring, "Отправляет метрики очереди", "Метрики")
+Rel(Claims_System, monitoring, "Бизнес-метрики", "Интеграция")
+@enduml

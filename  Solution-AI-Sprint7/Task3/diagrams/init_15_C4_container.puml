@@ -1,0 +1,33 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+title C4 Container: Прогноз нагрузки на колл-центр для планирования смен
+
+Person(OpsManager, "Операционный менеджер", "Планирует смены персонала")
+
+System_Boundary(retailbank, "RetailBank") {
+    Container(api_gateway, "API-шлюз")
+    Container(calls_service, "Сервис приёма обращений", "Приём логов обращений по каналам")
+    Container(calls_features, "Сервис признаков обращений", "Признаки обращений, календарь, промо")
+    Container(load_forecast_service, "Сервис прогноза нагрузки", "Модель временного ряда, прогноз числа обращений")
+    Container(load_model, "Модель прогноза нагрузки", "Обучаемый временной ряд")
+    Container(validator_calls, "Валидатор результата", "Схема ответа, непротиворечивость")
+    Container(shift_planning_service, "Сервис планирования смен", "Расчёт численности смен")
+    Container(journal_calls, "Журнал решений", "Аудит прогнозов и решений")
+    Container(monitoring_calls, "Мониторинг-сервис", "Метрики входа, модели, бизнес-метрик")
+}
+
+System_Ext(Call_Center_System, "Система телефонии/CRM")
+
+Rel(Call_Center_System, api_gateway, "Передаёт логи обращений", "API")
+Rel(api_gateway, calls_service, "Маршрутизирует", "Внутренний вызов")
+Rel(calls_service, calls_features, "Извлекает признаки", "API признаков")
+Rel(calls_service, load_forecast_service, "Запускает прогноз", "Вызов")
+Rel(load_forecast_service, load_model, "Вызывает модель", "Инференс")
+Rel(load_forecast_service, validator_calls, "Валидация результата", "Валидация")
+Rel(validator_calls, shift_planning_service, "Передаёт прогноз", "Вызов")
+Rel(shift_planning_service, Call_Center_System, "Обновляет план смен", "API")
+Rel(load_forecast_service, monitoring_calls, "Метрики модели", "Метрики")
+Rel(calls_service, monitoring_calls, "Метрики входа", "Метрики")
+Rel(Call_Center_System, monitoring_calls, "Бизнес-метрики", "Интеграция")
+@enduml
