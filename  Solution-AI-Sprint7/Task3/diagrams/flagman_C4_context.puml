@@ -1,0 +1,33 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+title C4 Context: ИИ-сервис выявления подозрительных операций (RetailBank)
+
+Person(Expert, "Эксперт финмониторинга", "Проверяет рекомендации, принимает решение о проверке")
+Person(BusinessOwner, "Владелец бизнес-процесса", "Утверждает уровень автоматизации и остаточный риск")
+Person(Compliance, "Комплаенс/DPO/юристы", "Определяют допустимость обработки данных и регион хранения")
+Person(Security, "Служба информационной безопасности", "Контролирует безопасность и журнал решений")
+
+System_Ext(Claims_System, "Система выплат и учёта операций")
+System_Ext(External_Services, "Внешние сервисы признаков")
+
+System_Boundary(retailbank, "RetailBank") {
+    System(AI_Service, "ИИ-сервис выявления подозрительных операций", "Приоритизация ручной проверки операций")
+    System(Api_Gateway, "API-шлюз / адаптер", "Единственная точка входа и выхода контура")
+    System(Monitoring, "Мониторинг и алёрты", "Сбор метрик входа, модели, очереди, бизнес-метрик")
+    System(Journal, "Журнал решений", "Аудит хода принятия решения, версий моделей/правил")
+}
+
+Rel(Expert, AI_Service, "Подтверждает/отклоняет рекомендации")
+Rel(BusinessOwner, AI_Service, "Утверждает уровень автоматизации и пороги риска")
+Rel(Compliance, AI_Service, "Определяет допустимость обработки и регион хранения")
+Rel(Security, Journal, "Просматривает аудит действий")
+Rel(Claims_System, Api_Gateway, "Операции на проверку (граница 1)")
+Rel(Api_Gateway, AI_Service, "Маршрутизирует проверенные запросы")
+Rel(AI_Service, Api_Gateway, "Приоритет, причины, ссылки на признаки")
+Rel(Api_Gateway, Claims_System, "Приоритет и рекомендация; статус операции только после успешной валидации контракта (граница 4)")
+Rel(Api_Gateway, External_Services, "Справочники и признаки (граница 1/4)")
+Rel(AI_Service, Monitoring, "Метрики по сегментам")
+Rel(AI_Service, Journal, "Аудит решений, версий, рекомендаций")
+Rel(Monitoring, Api_Gateway, "Квоты, задержки, журнал вызовов")
+@enduml
